@@ -1,0 +1,32 @@
+# Build outputs
+bin/
+obj/
+out/
+dist/
+build/
+target/
+*.exe
+*.dll
+*.pdb
+
+# .NET / Visual Studio
+.vs/
+*.user
+*.suo
+packages/
+
+# Rust / Tauri
+src-tauri/target/
+node_modules/
+*.log
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Local config with secrets
+config.local.json
+*.local.json
