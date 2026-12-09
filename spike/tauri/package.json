@@ -1,0 +1,1 @@
+{"description":"SnapTrans Spike 原型（Tauri 2）— 仅用于技术选型验证，非正式产品代码","devDependencies":{"@tauri-apps/cli":"^2"},"name":"snap-trans-spike-tauri","private":true,"scripts":{"build":"tauri build --no-bundle","tauri":"tauri"},"version":"0.1.0"}

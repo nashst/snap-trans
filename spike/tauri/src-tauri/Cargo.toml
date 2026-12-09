@@ -1,0 +1,33 @@
+# SnapTrans Spike（Tauri 2）后端依赖
+# 注意：取词只做剪贴板一级（arboard + SendInput 模拟 Ctrl+C）。
+# UIA 一级（UI Automation TextPattern）在 Rust 下需 windows crate 的
+# Win32_UI_Accessibility feature + COM 调用，可行但胶水代码明显多于 C#，
+# 这正是本 Spike 要评估的成本点，接入点见 src/main.rs 中 capture_selection 的注释。
+[package]
+name = "snap-trans-spike-tauri"
+version = "0.1.0"
+edition = "2021"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-global-shortcut = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+tokio = { version = "1", features = ["time"] }
+arboard = "3"
+
+# SendInput 模拟按键、取前台窗口类名（终端黑名单）、鼠标位置与显示器工作区钳制
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.58", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_UI_Input_KeyboardAndMouse",
+] }
+
+[profile.release]
+# Spike 只关心产物形态，保留默认优化即可
