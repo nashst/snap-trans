@@ -1,0 +1,74 @@
+name: spike-build
+
+# Spike 选型构建：三个候选各出一份 Windows exe 供真机实测
+# 手动触发（workflow_dispatch），或推送 spike/ 目录变更时自动构建
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "spike/**"
+      - ".github/workflows/spike.yml"
+
+jobs:
+  tauri:
+    name: Spike A · Tauri 2
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: spike/tauri
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Restore icons from base64 (binary files are stored as .b64 in git)
+        shell: pwsh
+        run: |
+          [IO.File]::WriteAllBytes("src-tauri/icons/icon.png", [Convert]::FromBase64String((Get-Content "src-tauri/icons/icon.png.b64" -Raw)))
+          [IO.File]::WriteAllBytes("src-tauri/icons/icon.ico", [Convert]::FromBase64String((Get-Content "src-tauri/icons/icon.ico.b64" -Raw)))
+      - name: Install frontend deps (Tauri CLI only)
+        run: npm install
+      - name: Build (no bundle, exe only)
+        run: npx tauri build --no-bundle
+      - uses: actions/upload-artifact@v4
+        with:
+          name: snaptrans-spike-tauri
+          path: spike/tauri/src-tauri/target/release/*.exe
+          if-no-files-found: error
+
+  dotnet10:
+    name: Spike B · .NET 10 WinForms
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Publish single-file self-contained
+        run: >
+          dotnet publish spike/dotnet10/SnapTrans.csproj
+          -c Release -r win-x64 --self-contained true
+          -p:PublishSingleFile=true
+          -o publish/dotnet10
+      - uses: actions/upload-artifact@v4
+        with:
+          name: snaptrans-spike-dotnet10
+          path: publish/dotnet10/*.exe
+          if-no-files-found: error
+
+  net48:
+    name: Spike C · .NET Framework 4.8
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Build net48
+        run: dotnet build spike/net48/SnapTrans48.csproj -c Release -o publish/net48
+      - uses: actions/upload-artifact@v4
+        with:
+          name: snaptrans-spike-net48
+          path: publish/net48/
+          if-no-files-found: error
