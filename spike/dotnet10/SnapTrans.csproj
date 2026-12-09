@@ -4,6 +4,9 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWindowsForms>true</UseWindowsForms>
+    <!-- 本程序不用 WPF 界面，但 UIAutomationClient/Types 属于 WindowsDesktop 的 WPF 配置文件程序集，
+         仅 UseWindowsForms 时 SDK 不会引用它们；打开 UseWPF 只是为了让 SDK 把 UIA 引用纳入编译 -->
+    <UseWPF>true</UseWPF>
     <!-- 与 net48 变体共用同一份 Program.cs，故语言版本锁定为 C# 7.3，保证源码兼容 -->
     <LangVersion>7.3</LangVersion>
     <Nullable>disable</Nullable>
