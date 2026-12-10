@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SnapTrans 设置</title>
+  <link rel="stylesheet" href="./settings.css" />
+</head>
+<body>
+  <main class="settings">
+    <h1>SnapTrans 设置</h1>
+
+    <section>
+      <label class="row">
+        <span>目标语言</span>
+        <select id="target-lang">
+          <option value="zh-CN">简体中文</option>
+          <option value="zh-TW">繁体中文</option>
+          <option value="en">English</option>
+          <option value="ja">日本語</option>
+          <option value="ko">한국어</option>
+          <option value="fr">Français</option>
+          <option value="de">Deutsch</option>
+          <option value="es">Español</option>
+          <option value="ru">Русский</option>
+        </select>
+      </label>
+
+      <label class="row check">
+        <input type="checkbox" id="academic-mode" />
+        <span>学术模式（PDF 断行拼行、去连字符，读论文时建议开）</span>
+      </label>
+
+      <label class="row check">
+        <input type="checkbox" id="mouse-mode" />
+        <span>鼠标选词（拖选/双击后显示「译」操作条）</span>
+      </label>
+
+      <label class="row check">
+        <input type="checkbox" id="autostart" />
+        <span>开机自启</span>
+      </label>
+    </section>
+
+    <section>
+      <h2>DeepSeek（可选，默认关）</h2>
+      <p class="hint">
+        开启并填入 API Key 后，DeepSeek 排在翻译链首位；失败自动回落到免 Key 链。
+        Key 用 Windows DPAPI 加密后存入配置文件，不存明文。留空保存 = 清除已存的 Key。
+      </p>
+      <label class="row check">
+        <input type="checkbox" id="deepseek-enabled" />
+        <span>启用 DeepSeek</span>
+      </label>
+      <label class="row">
+        <span>API Key</span>
+        <input type="password" id="deepseek-key" placeholder="sk-..." autocomplete="off" />
+      </label>
+    </section>
+
+    <footer>
+      <span id="status" class="status"></span>
+      <button id="save">保存</button>
+    </footer>
+  </main>
+  <script src="./settings.js"></script>
+</body>
+</html>

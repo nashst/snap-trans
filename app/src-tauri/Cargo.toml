@@ -1,0 +1,41 @@
+# SnapTrans v0.1 后端依赖（沿用 Spike 锁定大版本，不为新功能轻易引新 crate）
+[package]
+name = "snap-trans"
+version = "0.1.0"
+edition = "2021"
+
+# 产物 exe 名固定为 SnapTrans.exe（与 productName 一致），不随包名变化
+[[bin]]
+name = "SnapTrans"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon"] }
+tauri-plugin-global-shortcut = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+tokio = { version = "1", features = ["time"] }
+arboard = "3"
+
+# windows crate 一把梭：钩子 / UIA 取词 / DPAPI / 注册表自启 / 窗口定位都走它，
+# 避免再引 winreg 等额外依赖（理由：能力都在 Win32 API 里，crate 只是绑定层）。
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.58", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_UI_WindowsAndMessaging",     # 钩子、窗口类名、消息循环、PostThreadMessage
+    "Win32_UI_Input_KeyboardAndMouse",  # SendInput、VK_* 常量
+    "Win32_UI_Accessibility",           # UI Automation（IUIAutomation / TextPattern）
+    "Win32_System_Com",                 # CoCreateInstance / CoInitializeEx
+    "Win32_System_LibraryLoader",       # GetModuleHandleW（钩子安装用）
+    "Win32_System_Threading",           # GetCurrentThreadId（看门狗探活用）
+    "Win32_System_Registry",            # HKCU Run 自启
+    "Win32_Security_Cryptography",      # DPAPI（CryptProtectData）
+] }
+
+[profile.release]
+# 正式版保持默认优化；体积优化（opt-level/lto）留待真机数据出来后再调

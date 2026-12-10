@@ -1,0 +1,1 @@
+{"description":"SnapTrans — 轻量开源划词翻译（Tauri 2）","devDependencies":{"@tauri-apps/cli":"^2"},"name":"snap-trans","private":true,"scripts":{"build":"tauri build --no-bundle","tauri":"tauri"},"version":"0.1.0"}

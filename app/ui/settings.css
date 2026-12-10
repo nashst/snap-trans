@@ -1,0 +1,70 @@
+/* SnapTrans 设置页样式：普通表单页，朴素即可 */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+  background: #f9f9f9;
+  color: #1a1a1a;
+  font-size: 13px;
+}
+
+.settings {
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+h1 { font-size: 16px; }
+h2 { font-size: 13px; margin-bottom: 6px; }
+
+section {
+  background: #fff;
+  border: 1px solid #e5e5e5;
+  border-radius: 8px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.row > span { flex-shrink: 0; }
+.row.check > span { flex-shrink: 1; }
+.row select, .row input[type="password"] {
+  flex: 1;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  font-size: 13px;
+  background: #fff;
+}
+.row input[type="checkbox"] { width: 15px; height: 15px; }
+
+.hint { font-size: 12px; color: #777; line-height: 1.5; }
+
+footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.status { font-size: 12px; color: #555; margin-right: auto; }
+
+#save {
+  height: 30px;
+  padding: 0 18px;
+  border: none;
+  border-radius: 5px;
+  background: #2564cf;
+  color: #fff;
+  font-size: 13px;
+  cursor: pointer;
+}
+#save:hover { background: #1e56b4; }

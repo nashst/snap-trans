@@ -1,0 +1,1 @@
+{"$schema":"../gen/schemas/desktop-schema.json","description":"三个窗口（翻译浮窗 / 鼠标操作条 / 设置）共用基础权限：事件监听、窗口显隐与应用内命令调用（core:default）","identifier":"default","permissions":["core:default"],"windows":["popup","actionbar","settings"]}

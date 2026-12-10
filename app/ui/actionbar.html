@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <title>SnapTrans</title>
+  <style>
+    /* 操作条：窗口即按钮（40x30），样式内联在本页，不单独出 css 文件 */
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: transparent; }
+    #translate-btn {
+      width: 100%;
+      height: 100%;
+      border: 1px solid #b8b8b8;
+      border-radius: 6px;
+      background: #ffffff;
+      color: #1a1a1a;
+      font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+      font-size: 14px;
+      cursor: pointer;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+    }
+    #translate-btn:hover { background: #eef4ff; border-color: #7aa7e8; }
+  </style>
+</head>
+<body>
+  <button id="translate-btn" title="翻译选中文本">译</button>
+  <script src="./actionbar.js"></script>
+</body>
+</html>
