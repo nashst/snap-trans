@@ -96,9 +96,8 @@ pub fn stop() {
     RUNNING.store(false, Ordering::SeqCst);
     #[cfg(windows)]
     unsafe {
-        use windows::Win32::Foundation::HHOOK;
         use windows::Win32::UI::WindowsAndMessaging::{
-            PostThreadMessageW, UnhookWindowsHookEx, WM_QUIT,
+            PostThreadMessageW, UnhookWindowsHookEx, HHOOK, WM_QUIT,
         };
         for slot in [&MOUSE_HOOK, &KB_HOOK] {
             let h = slot.swap(0, Ordering::SeqCst);
@@ -170,11 +169,11 @@ fn hook_thread_main() {
         // 低级钩子的回调在本进程内，hMod 给本 exe 的模块句柄
         let hmod = GetModuleHandleW(PCWSTR::null()).unwrap_or_default();
         let hinst = HINSTANCE(hmod.0);
-        match SetWindowsHookExW(WH_MOUSE_LL, Some(mouse_proc), Some(hinst), 0) {
+        match SetWindowsHookExW(WH_MOUSE_LL, Some(mouse_proc), hinst, 0) {
             Ok(h) => MOUSE_HOOK.store(h.0 as usize, Ordering::SeqCst),
             Err(_) => return, // 装不上就退出，看门狗会重试
         }
-        match SetWindowsHookExW(WH_KEYBOARD_LL, Some(keyboard_proc), Some(hinst), 0) {
+        match SetWindowsHookExW(WH_KEYBOARD_LL, Some(keyboard_proc), hinst, 0) {
             Ok(h) => KB_HOOK.store(h.0 as usize, Ordering::SeqCst),
             Err(_) => {} // 键盘钩子只是 Esc 补充，失败不影响主功能
         }
@@ -256,7 +255,7 @@ unsafe extern "system" fn keyboard_proc(
     if code >= 0 {
         let info = &*(lparam.0 as *const KBDLLHOOKSTRUCT);
         let msg = wparam.0 as u32;
-        if info.flags & LLKHF_INJECTED == 0
+        if (info.flags & LLKHF_INJECTED).0 == 0
             && (msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN)
             && info.vkCode == VK_ESCAPE.0 as u32
         {
