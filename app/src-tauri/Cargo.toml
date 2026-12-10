@@ -1,7 +1,7 @@
 # SnapTrans v0.1 后端依赖（沿用 Spike 锁定大版本，不为新功能轻易引新 crate）
 [package]
 name = "snap-trans"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 
 # 产物 exe 名固定为 SnapTrans.exe（与 productName 一致），不随包名变化

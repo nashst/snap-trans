@@ -38,6 +38,9 @@ pub struct Config {
     /// 开机自启（HKCU Run），默认关
     #[serde(default)]
     pub autostart: bool,
+    /// 手动代理地址（如 http://127.0.0.1:7890）；空 = 自动读 Windows 系统代理，再读不到就直连
+    #[serde(default)]
+    pub proxy_url: String,
 }
 
 fn default_true() -> bool {
@@ -53,6 +56,7 @@ impl Default for Config {
             deepseek_enabled: false,
             deepseek_key_enc: None,
             autostart: false,
+            proxy_url: String::new(),
         }
     }
 }
@@ -67,6 +71,7 @@ pub struct SettingsView {
     pub deepseek_enabled: bool,
     pub deepseek_key: String,
     pub autostart: bool,
+    pub proxy_url: String,
 }
 
 impl Config {
@@ -126,6 +131,7 @@ impl Config {
             deepseek_enabled: self.deepseek_enabled,
             deepseek_key: self.deepseek_key().unwrap_or_default(),
             autostart: self.autostart,
+            proxy_url: self.proxy_url.clone(),
         }
     }
 }
@@ -188,6 +194,141 @@ pub fn apply_autostart(enable: bool) -> Result<(), String> {
 #[cfg(not(windows))]
 pub fn apply_autostart(_enable: bool) -> Result<(), String> {
     Ok(())
+}
+
+// ---------- Windows 系统代理（Internet Settings） ----------
+
+/// 读 HKCU\Software\Microsoft\Windows\CurrentVersion\Internet Settings 的
+/// ProxyEnable / ProxyServer，拼成 reqwest 可用的代理 URL。
+/// 任何一步读不到/解析失败都返回 None（= 直连），全程静默，绝不因此报错。
+/// 注意：只认手动代理（ProxyEnable != 0）；PAC/WPAD 自动配置不在此处理。
+#[cfg(windows)]
+pub fn system_proxy_url() -> Option<String> {
+    unsafe {
+        use windows::core::w;
+        use windows::Win32::Foundation::ERROR_SUCCESS;
+        use windows::Win32::System::Registry::{
+            RegCloseKey, RegOpenKeyExW, RegQueryValueExW, HKEY, HKEY_CURRENT_USER,
+            KEY_QUERY_VALUE,
+        };
+        let mut hkey = HKEY::default();
+        let rc = RegOpenKeyExW(
+            HKEY_CURRENT_USER,
+            w!("Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings"),
+            0,
+            KEY_QUERY_VALUE,
+            &mut hkey,
+        );
+        if rc != ERROR_SUCCESS {
+            return None;
+        }
+        let result = read_system_proxy(hkey);
+        let _ = RegCloseKey(hkey);
+        result
+    }
+}
+
+/// 已打开 Internet Settings 键的前提下读 ProxyEnable + ProxyServer
+#[cfg(windows)]
+unsafe fn read_system_proxy(
+    hkey: windows::Win32::System::Registry::HKEY,
+) -> Option<String> {
+    use windows::core::w;
+    use windows::Win32::Foundation::ERROR_SUCCESS;
+    use windows::Win32::System::Registry::RegQueryValueExW;
+
+    // ProxyEnable（REG_DWORD）：缺失或为 0 都表示没启用手动代理
+    let mut enable: u32 = 0;
+    let mut cb: u32 = std::mem::size_of::<u32>() as u32;
+    let rc = RegQueryValueExW(
+        hkey,
+        w!("ProxyEnable"),
+        None,
+        None,
+        Some(std::ptr::addr_of_mut!(enable) as *mut u8),
+        Some(std::ptr::addr_of_mut!(cb)),
+    );
+    if rc != ERROR_SUCCESS || enable == 0 {
+        return None;
+    }
+
+    // ProxyServer（REG_SZ）：先问字节数，再读内容（UTF-16，含结尾 0）
+    let mut cb: u32 = 0;
+    let rc = RegQueryValueExW(
+        hkey,
+        w!("ProxyServer"),
+        None,
+        None,
+        None,
+        Some(std::ptr::addr_of_mut!(cb)),
+    );
+    if rc != ERROR_SUCCESS || cb < 2 {
+        return None;
+    }
+    let mut buf = vec![0u16; (cb as usize + 1) / 2];
+    let rc = RegQueryValueExW(
+        hkey,
+        w!("ProxyServer"),
+        None,
+        None,
+        Some(buf.as_mut_ptr() as *mut u8),
+        Some(std::ptr::addr_of_mut!(cb)),
+    );
+    if rc != ERROR_SUCCESS {
+        return None;
+    }
+    let len = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
+    let server = String::from_utf16_lossy(&buf[..len]);
+    parse_proxy_server(&server)
+}
+
+/// 解析 ProxyServer 的两种形态：
+///   单一地址 "127.0.0.1:7890"
+///   按协议分开 "http=127.0.0.1:7890;https=127.0.0.1:7890;ftp=..."（优先 https，其次 http）
+/// 结果统一补 http:// 前缀（已带 scheme 的原样保留）
+fn parse_proxy_server(raw: &str) -> Option<String> {
+    let raw = raw.trim();
+    if raw.is_empty() {
+        return None;
+    }
+    let mut bare: Option<&str> = None;
+    let mut chosen: Option<&str> = None;
+    for part in raw.split(';') {
+        let part = part.trim();
+        if part.is_empty() {
+            continue;
+        }
+        match part.find('=') {
+            Some(eq) => {
+                let scheme = part[..eq].trim().to_ascii_lowercase();
+                let value = part[eq + 1..].trim();
+                match scheme.as_str() {
+                    "https" => chosen = Some(value),
+                    "http" => {
+                        if chosen.is_none() {
+                            chosen = Some(value);
+                        }
+                    }
+                    _ => {} // socks/ftp 等不认
+                }
+            }
+            None => bare = Some(part),
+        }
+    }
+    let host = chosen.or(bare)?;
+    if host.is_empty() {
+        return None;
+    }
+    if host.contains("://") {
+        Some(host.to_string())
+    } else {
+        Some(format!("http://{host}"))
+    }
+}
+
+#[cfg(not(windows))]
+pub fn system_proxy_url() -> Option<String> {
+    None
 }
 
 // ---------- DPAPI（当前用户范围加解密） ----------
