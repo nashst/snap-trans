@@ -4,7 +4,7 @@
 //   托盘常驻（右键菜单：设置/退出，左键无动作）
 //   双触发：快捷键 Ctrl+Alt+T + 鼠标选词操作条（mouse_hook 模块）
 //   两级取词：UI Automation → 剪贴板兜底（capture 模块）
-//   服务商链：DeepSeek（可选，默认关）→ Google → Lingva → MyMemory（translate 模块）
+//   服务商链：DeepSeek（可选，默认关）→ Microsoft → Google → Lingva → MyMemory（translate 模块）
 //   学术预处理、设置窗口、开机自启（config 模块）
 //   Ctrl+Alt+Q 快速退出（沿用 Spike 的习惯）
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
@@ -43,6 +43,9 @@ struct TranslationPayload {
     provider: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     error: Option<String>,
+    /// 错误下方的小字提示（如检查网络/填代理）；仅翻译失败时带
+    #[serde(skip_serializing_if = "Option::is_none")]
+    hint: Option<String>,
 }
 
 fn main() {
@@ -69,18 +72,30 @@ fn main() {
         )
         .invoke_handler(tauri::generate_handler![
             copy_text,
+            close_popup,
+            popup_drag,
             get_settings,
             save_settings,
             translate_from_actionbar,
             dismiss_actionbar
         ])
         .on_window_event(|window, event| {
-            // 设置窗口点 × 只是隐藏（应用是托盘常驻形态，没有「主窗口关闭即退出」）
-            if window.label() == "settings" {
-                if let WindowEvent::CloseRequested { api, .. } = event {
-                    api.prevent_close();
-                    let _ = window.hide();
+            match window.label() {
+                // 设置窗口点 × 只是隐藏（应用是托盘常驻形态，没有「主窗口关闭即退出」）
+                "settings" => {
+                    if let WindowEvent::CloseRequested { api, .. } = event {
+                        api.prevent_close();
+                        let _ = window.hide();
+                    }
                 }
+                // 浮窗失焦自动收起（v0.1.1）：浮窗 show 后会主动 set_focus，
+                // 因此 Focused(false) 只会在用户点到别的应用时触发，不会误关
+                "popup" => {
+                    if let WindowEvent::Focused(false) = event {
+                        let _ = window.hide();
+                    }
+                }
+                _ => {}
             }
         })
         .setup(move |app| {
@@ -164,8 +179,10 @@ pub(crate) async fn run_translate(app: AppHandle) {
     if let Some(pt) = winutil::cursor_pos() {
         winutil::position_near(&win, pt, 12, 16);
     }
-    // 只 show 不 set_focus：保持原应用焦点与选区不丢
+    // v0.1.1：show 后主动 set_focus —— 取词已在前面完成，不影响 UIA/剪贴板；
+    // 浮窗拿到焦点后 Esc（前端 keydown）与失焦自动收起（on_window_event）才可靠生效
     let _ = win.show();
+    let _ = win.set_focus();
 
     if text.is_empty() {
         emit_payload(
@@ -179,6 +196,7 @@ pub(crate) async fn run_translate(app: AppHandle) {
                     "未取到选中文本（选区为空，或当前是终端窗口、剪贴板兜底已按黑名单跳过）"
                         .into(),
                 ),
+                hint: None,
             },
         );
         return;
@@ -192,6 +210,7 @@ pub(crate) async fn run_translate(app: AppHandle) {
             target: "翻译中…".into(),
             provider: None,
             error: None,
+            hint: None,
         },
     );
 
@@ -204,18 +223,24 @@ pub(crate) async fn run_translate(app: AppHandle) {
                 target: out.text,
                 provider: Some(out.provider),
                 error: None,
+                hint: None,
             },
         ),
-        Err(e) => emit_payload(
-            &app,
-            seq,
-            TranslationPayload {
-                source: text,
-                target: String::new(),
-                provider: None,
-                error: Some(format!("翻译失败：{e}")),
-            },
-        ),
+        Err(e) => {
+            // 各服务商的原始错误（含端点 URL）只打日志，不再整段贴到浮窗上
+            eprintln!("翻译失败，各服务商错误详情：{e}");
+            emit_payload(
+                &app,
+                seq,
+                TranslationPayload {
+                    source: text,
+                    target: String::new(),
+                    provider: None,
+                    error: Some("翻译失败：所有服务商暂时不可用".into()),
+                    hint: Some("请检查网络连接，或在「设置」中填写代理后重试".into()),
+                },
+            );
+        }
     }
 }
 
@@ -237,6 +262,23 @@ fn copy_text(text: String) -> Result<(), String> {
     cb.set_text(text).map_err(|e| e.to_string())
 }
 
+/// 关闭浮窗（前端 × 按钮 / Esc 走这里）：前端不再直接用 Tauri JS 的 window API，
+/// 其 hide() 在权限/焦点不满足时静默失败，正是 v0.1 浮窗「关不掉」的根因
+#[tauri::command]
+fn close_popup(app: AppHandle) {
+    if let Some(win) = app.get_webview_window("popup") {
+        let _ = win.hide();
+    }
+}
+
+/// 拖动浮窗（前端标题区 mousedown 时调用；同样绕开 JS window API 的 startDragging）
+#[tauri::command]
+fn popup_drag(app: AppHandle) {
+    if let Some(win) = app.get_webview_window("popup") {
+        let _ = win.start_dragging();
+    }
+}
+
 #[tauri::command]
 fn get_settings(state: State<'_, AppState>) -> SettingsView {
     state.config().to_view()
@@ -253,6 +295,7 @@ fn save_settings(
     deepseek_enabled: bool,
     deepseek_key: String,
     autostart: bool,
+    proxy_url: String,
 ) -> Result<(), String> {
     let prev_mouse;
     {
@@ -264,6 +307,7 @@ fn save_settings(
         cfg.deepseek_enabled = deepseek_enabled;
         cfg.set_deepseek_key(&deepseek_key);
         cfg.autostart = autostart;
+        cfg.proxy_url = proxy_url.trim().to_string();
         cfg.save()?;
     }
     config::apply_autostart(autostart)?;

@@ -72,3 +72,10 @@ main {
   color: #c42b1c;
   word-break: break-word;
 }
+
+.error-hint {
+  margin-top: 4px;
+  font-size: 11px;
+  color: #888;
+  word-break: break-word;
+}

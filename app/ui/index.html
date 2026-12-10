@@ -9,7 +9,7 @@
 <body>
   <!-- 翻译浮窗：标题栏（品牌 + 来源服务商 + 复制/关闭）+ 原文区 + 译文区。
        逻辑全部在 main.js（window.__TAURI__ 全局 API，无打包器） -->
-  <header class="titlebar" data-tauri-drag-region>
+  <header class="titlebar">
     <span class="title">SnapTrans</span>
     <span id="provider" class="provider"></span>
     <span class="spacer"></span>
@@ -20,6 +20,7 @@
     <div id="source" class="source">（等待划词…）</div>
     <div id="target" class="target">选中文字后按 Ctrl+Alt+T，或拖选后点「译」</div>
     <div id="error" class="error" hidden></div>
+    <div id="error-hint" class="error-hint" hidden></div>
   </main>
   <script src="./main.js"></script>
 </body>
