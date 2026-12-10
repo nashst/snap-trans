@@ -1,0 +1,48 @@
+name: app-build
+
+# SnapTrans v0.1 正式版构建（草案，供主代理适配仓库路径后放进 .github/workflows/）
+# 占位说明：
+#   - working-directory 与 push.paths 中的 "app" 是占位名，适配时替换为 app_src 在仓库内的实际目录名
+#   - 图标还原步骤沿用 Spike 的做法：二进制图标在 git 里存 .b64 文本，CI 里解码回真实文件；
+#     若仓库改为直接提交二进制图标，删掉该步即可
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "app/**"
+      - ".github/workflows/app.yml"
+
+jobs:
+  build:
+    name: SnapTrans v0.1 · Windows
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Restore icons from base64 (binary files are stored as .b64 in git)
+        shell: pwsh
+        run: |
+          foreach ($name in @("icon.png", "icon.ico")) {
+            $b64 = Get-Content "src-tauri/icons/$name.b64" -Raw
+            [IO.File]::WriteAllBytes("src-tauri/icons/$name", [Convert]::FromBase64String($b64))
+          }
+      - name: Install frontend deps (Tauri CLI only)
+        run: npm install
+      - name: Build (exe + NSIS installer)
+        run: npx tauri build --bundles nsis
+      - name: Upload portable exe
+        uses: actions/upload-artifact@v4
+        with:
+          name: snaptrans-portable
+          path: app/src-tauri/target/release/SnapTrans.exe
+      - name: Upload NSIS installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: snaptrans-installer
+          path: app/src-tauri/target/release/bundle/nsis/*.exe
