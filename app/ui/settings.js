@@ -14,6 +14,7 @@ async function load() {
     el("academic-mode").checked = !!s.academic_mode;
     el("mouse-mode").checked = !!s.mouse_mode;
     el("autostart").checked = !!s.autostart;
+    el("proxy-url").value = s.proxy_url || "";
     el("deepseek-enabled").checked = !!s.deepseek_enabled;
     el("deepseek-key").value = s.deepseek_key || "";
   } catch (e) {
@@ -31,6 +32,7 @@ el("save").addEventListener("click", async () => {
       deepseekEnabled: el("deepseek-enabled").checked,
       deepseekKey: el("deepseek-key").value,
       autostart: el("autostart").checked,
+      proxyUrl: el("proxy-url").value,
     });
     statusEl.textContent = "已保存，立即生效";
   } catch (e) {

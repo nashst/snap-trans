@@ -93,3 +93,70 @@ npx tauri build --bundles nsis
   实例清单集中在 translate.rs 顶部常量，失效时替换即可。
 - 剪贴板里若是图片/文件（非文本），取词后无法还原原内容（arboard 文本接口限制，Spike 同）。
 - 单实例未做：重复启动会出现两个托盘图标，v0.2 再加 single-instance 插件。
+
+## v0.1.1 变更（真机反馈定点修复）
+
+背景：v0.1 真机三问题 —— ① 默认翻译不可用（用户网络下 Google 端点连接失败、
+Lingva.ml 返回 403、另一 Lingva 实例连接失败，链上免 Key 家全部倒下）；
+② 浮窗点 × 关不掉、不能拖、挡住其他操作；③ 没有 logo（图标已由主代理换新，
+本版只核对配置，见第 3 项）。
+
+### 1. 默认翻译：新增 Microsoft（Edge 免 Key）+ 代理支持
+
+- **Microsoft 翻译进链，排免 Key 首位**：链顺序改为
+  DeepSeek（开启时）→ **Microsoft** → Google → Lingva×3 → MyMemory。
+  实现方式（translate.rs）：先 GET `https://edge.microsoft.com/translate/auth`
+  取纯文本 JWT，进程内缓存（解析 JWT 的 exp 决定过期时刻，留 30 秒余量；
+  解析不出按 8 分钟）；再 POST
+  `api.cognitive.microsofttranslator.com/translate?api-version=3.0&to=<目标>`，
+  Header 带 `Authorization: Bearer <JWT>`，body `[{"Text":"..."}]`，不传 from
+  （服务端自动检测源语言），解析 `[0].translations[0].text`，来源标注 "Microsoft"。
+  translate 返回 401 时清缓存、刷新 token 重试一次。语言代码映射：
+  zh-CN→zh-Hans、zh-TW→zh-Hant，其余原样。auth+translate 两步合计计入
+  单请求 5s 预算（每步按剩余预算给 reqwest 设 per-request timeout）。
+- **代理支持**：config 新增 `proxy_url` 字段（默认空）。translate.rs 每次翻译
+  按当前配置现建 Client（不缓存，改设置立即生效）：手动代理非空则用它
+  （没带 scheme 自动补 http://）；为空则读 Windows 系统代理 ——
+  config::system_proxy_url() 用 windows crate 注册表 API 读
+  `HKCU\Software\Microsoft\Windows\CurrentVersion\Internet Settings` 的
+  ProxyEnable（须 != 0）与 ProxyServer（单一地址直接用；`http=..;https=..`
+  形态优先取 https、其次 http；统一补 http:// 前缀）。读不到/解析失败静默直连，
+  任何一步都不报错。设置窗口新增「代理（可选）」文本框（placeholder
+  http://127.0.0.1:7890），存取走现有 get_settings/save_settings 通路。
+  PAC/WPAD 自动配置脚本不在处理范围。
+- **浮窗错误文案改短**：全链失败时浮窗只显示「翻译失败：所有服务商暂时不可用」
+  + 小字提示「请检查网络连接，或在「设置」中填写代理后重试」（payload 新增
+  hint 字段，前端独立小字行渲染）；各服务商的原始错误（含端点 URL）改为
+  eprintln 打日志，不再整段贴进浮窗。
+
+### 2. 浮窗关不掉/不能拖：关闭与拖动改走后端命令
+
+根因：前端用 Tauri JS 的 window API（getCurrentWindow().hide()），在权限/
+焦点不满足时静默失败。本版一律改走后端命令，前端三个页面不再调用任何
+JS window API（capabilities 仍只需 core:default）：
+
+- main.rs 新增命令 `close_popup`（hide popup）与 `popup_drag`
+  （对 popup 调 start_dragging）；前端 × 按钮与 Esc 改 invoke close_popup，
+  标题区 mousedown（左键且不在按钮上）改 invoke popup_drag；
+  index.html 同时移除了 data-tauri-drag-region 属性（避免与命令拖动重复触发）。
+- tauri.conf.json：popup 窗口显式设 `focusable: true`（点击与 Esc 可达），
+  decorations false / alwaysOnTop true 不变。
+- **失焦自动收起：已做**。run_translate 在 show 后主动 set_focus（取词已在
+  此前完成，不影响 UIA/剪贴板）；on_window_event 监听 popup 的
+  Focused(false) → hide。焦点流转分析：操作条 focusable=false、点「译」不夺焦，
+  浮窗 show 后焦点由源应用转入浮窗，Focused(false) 只在用户点到别的应用时
+  触发；副作用是翻译等待期间用户点回源应用，浮窗会收起（结果仍写入浮窗，
+  再次触发可见）—— 这是「点别处即关」的预期行为，如实记录。
+- 既有路径复核：Ctrl+Alt+Q 退出快捷键 v0.1 已注册并调 app.exit(0)，本版未动；
+  键盘钩子 Escape 本就同时 hide 操作条与 popup（mouse_hook 处理线程），未动。
+
+### 3. Logo：只核对，未动图标文件
+
+图标文件已由主代理换新（icons/icon.ico、icon.png 及 .b64 均为新图）。
+核对结果：tauri.conf.json 的 bundle.icon 已指向 `icons/icon.ico` 与
+`icons/icon.png`；托盘图标取 `app.default_window_icon()`（即 bundle 图标），
+与浮窗/安装包同一文件，无需修正。
+
+### 4. 版本
+
+tauri.conf.json 与 Cargo.toml 版本均改为 0.1.1。

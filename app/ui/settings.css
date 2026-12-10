@@ -35,7 +35,7 @@ section {
 }
 .row > span { flex-shrink: 0; }
 .row.check > span { flex-shrink: 1; }
-.row select, .row input[type="password"] {
+.row select, .row input[type="password"], .row input[type="text"] {
   flex: 1;
   height: 28px;
   padding: 0 8px;
