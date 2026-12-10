@@ -196,13 +196,13 @@ pub fn apply_autostart(_enable: bool) -> Result<(), String> {
 fn dpapi_protect(data: &[u8]) -> Option<Vec<u8>> {
     use windows::core::PCWSTR;
     use windows::Win32::Foundation::{LocalFree, HLOCAL};
-    use windows::Win32::Security::Cryptography::{CryptProtectData, CRYPTOAPI_BLOB};
+    use windows::Win32::Security::Cryptography::{CryptProtectData, CRYPT_INTEGER_BLOB};
     unsafe {
-        let in_blob = CRYPTOAPI_BLOB {
+        let in_blob = CRYPT_INTEGER_BLOB {
             cbData: data.len() as u32,
             pbData: data.as_ptr() as *mut u8,
         };
-        let mut out_blob = CRYPTOAPI_BLOB::default();
+        let mut out_blob = CRYPT_INTEGER_BLOB::default();
         // dwFlags = 0x1 即 CRYPTPROTECT_UI_FORBIDDEN：禁止系统弹任何确认 UI
         CryptProtectData(
             &in_blob,
@@ -226,15 +226,14 @@ fn dpapi_protect(data: &[u8]) -> Option<Vec<u8>> {
 
 #[cfg(windows)]
 fn dpapi_unprotect(data: &[u8]) -> Option<Vec<u8>> {
-    use windows::core::PCWSTR;
     use windows::Win32::Foundation::{LocalFree, HLOCAL};
-    use windows::Win32::Security::Cryptography::{CryptUnprotectData, CRYPTOAPI_BLOB};
+    use windows::Win32::Security::Cryptography::{CryptUnprotectData, CRYPT_INTEGER_BLOB};
     unsafe {
-        let in_blob = CRYPTOAPI_BLOB {
+        let in_blob = CRYPT_INTEGER_BLOB {
             cbData: data.len() as u32,
             pbData: data.as_ptr() as *mut u8,
         };
-        let mut out_blob = CRYPTOAPI_BLOB::default();
+        let mut out_blob = CRYPT_INTEGER_BLOB::default();
         CryptUnprotectData(
             &in_blob,
             None, // pszdatadescr 输出指针，不需要
